@@ -14,6 +14,7 @@ export function createSchema(database) {
       description TEXT NOT NULL DEFAULT '',
       completed INTEGER NOT NULL DEFAULT 0,
       due_at TEXT,
+      priority TEXT NOT NULL DEFAULT 'medium',
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
 
@@ -44,4 +45,12 @@ export function createSchema(database) {
     if (!columnNames.has("due_at")) {
         database.exec("ALTER TABLE tasks ADD COLUMN due_at TEXT");
     }
+    if (!columnNames.has("priority")) {
+        database.exec("ALTER TABLE tasks ADD COLUMN priority TEXT NOT NULL DEFAULT 'medium'");
+    }
+    database.exec(`
+    UPDATE tasks
+    SET priority = 'medium'
+    WHERE priority IS NULL OR priority NOT IN ('high', 'medium', 'low')
+  `);
 }

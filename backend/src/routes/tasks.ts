@@ -22,12 +22,30 @@ function getDueAt(value: unknown) {
     return null;
   }
 
+  type TaskPriority = "high" | "medium" | "low";
+
+  function getPriority(value: unknown): TaskPriority | null {
+    if (value === "high" || value === "medium" || value === "low") {
+      return value;
+    }
+    return null;
+  }
+
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) {
     return null;
   }
 
   return parsed.toISOString();
+}
+
+type TaskPriority = "high" | "medium" | "low";
+
+function getPriority(value: unknown): TaskPriority | null {
+  if (value === "high" || value === "medium" || value === "low") {
+    return value;
+  }
+  return null;
 }
 
 function validateTitle(value: unknown, response: Response) {
@@ -44,12 +62,38 @@ function validateTitle(value: unknown, response: Response) {
 
 taskRouter.get("/", requireAuthenticatedUser, (request, response) => {
   try {
+    const priorityParam = request.query.priority;
+    const priority =
+      priorityParam === undefined ? null : getPriority(priorityParam);
+
+    if (priorityParam !== undefined && !priority) {
+      response.status(400).json({
+        error: "Prioridade inválida.",
+        code: "invalid_priority",
+      });
+      return;
+    }
+
+    const priorityFilter = priority
+      ? "AND priority = ?"
+      : "";
+    const parameters = priority
+      ? [request.session.userId!, priority]
+      : [request.session.userId!];
     const tasks = database
       .prepare(
-        `SELECT id, title, description, completed, due_at, created_at
-         FROM tasks WHERE user_id = ? ORDER BY created_at ASC`,
+        `SELECT id, title, description, completed, due_at, priority, created_at
+         FROM tasks
+         WHERE user_id = ? ${priorityFilter}
+         ORDER BY CASE priority
+                    WHEN 'high' THEN 1
+                    WHEN 'medium' THEN 2
+                    WHEN 'low' THEN 3
+                    ELSE 4
+                  END,
+                  created_at ASC`,
       )
-      .all(request.session.userId!);
+      .all(...parameters);
     response.status(200).json(tasks);
   } catch (error) {
     console.error(error);
@@ -81,14 +125,24 @@ taskRouter.post("/", requireAuthenticatedUser, (request, response) => {
     });
     return;
   }
+  const priorityValue = request.body.priority;
+  const priority =
+    priorityValue === undefined ? "medium" : getPriority(priorityValue);
+  if (!priority) {
+    response.status(400).json({
+      error: "Prioridade inválida.",
+      code: "invalid_priority",
+    });
+    return;
+  }
 
   const id = randomUUID();
   const createdAt = new Date().toISOString();
   database
     .prepare(
       `INSERT INTO tasks (
-         id, user_id, title, description, completed, due_at, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+         id, user_id, title, description, completed, due_at, priority, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -97,6 +151,7 @@ taskRouter.post("/", requireAuthenticatedUser, (request, response) => {
       description,
       0,
       dueAt,
+      priority,
       createdAt,
     );
 
@@ -106,6 +161,7 @@ taskRouter.post("/", requireAuthenticatedUser, (request, response) => {
     description,
     completed: false,
     due_at: dueAt,
+    priority,
     created_at: createdAt,
   });
 });
@@ -131,12 +187,20 @@ taskRouter.put("/:id", requireAuthenticatedUser, (request, response) => {
     });
     return;
   }
+  const priority = getPriority(request.body.priority);
+  if (!priority) {
+    response.status(400).json({
+      error: "Prioridade inválida.",
+      code: "invalid_priority",
+    });
+    return;
+  }
   const completed = getCompleted(request.body.completed);
 
   const result = database
     .prepare(
       `UPDATE tasks
-       SET title = ?, description = ?, completed = ?, due_at = ?
+       SET title = ?, description = ?, completed = ?, due_at = ?, priority = ?
        WHERE id = ? AND user_id = ?`,
     )
     .run(
@@ -144,6 +208,7 @@ taskRouter.put("/:id", requireAuthenticatedUser, (request, response) => {
       description,
       completed ? 1 : 0,
       dueAt,
+      priority,
       request.params.id,
       request.session.userId!,
     );
@@ -158,7 +223,7 @@ taskRouter.put("/:id", requireAuthenticatedUser, (request, response) => {
 
   const updatedTask = database
     .prepare(
-      `SELECT id, title, description, completed, due_at, created_at
+      `SELECT id, title, description, completed, due_at, priority, created_at
        FROM tasks WHERE id = ? AND user_id = ?`,
     )
     .get(request.params.id, request.session.userId!);

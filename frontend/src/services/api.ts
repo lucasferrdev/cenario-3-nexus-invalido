@@ -14,6 +14,7 @@ export interface Task {
   description: string;
   completed: boolean;
   due_at: string | null;
+  priority: "high" | "medium" | "low";
   created_at: string;
 }
 
@@ -94,8 +95,9 @@ export function deleteReminder(id: string) {
   });
 }
 
-export function getTasks() {
-  return request<Task[]>("/api/tasks").then((tasks) =>
+export function getTasks(priority?: "high" | "medium" | "low") {
+  const query = priority ? `?priority=${priority}` : "";
+  return request<Task[]>(`/api/tasks${query}`).then((tasks) =>
     tasks.map((task) => ({
       ...task,
       completed: Boolean(task.completed),
@@ -107,10 +109,16 @@ export function createTask(
   title: string,
   description: string,
   dueAt: string,
+  priority: "high" | "medium" | "low",
 ) {
   return request<Task>("/api/tasks", {
     method: "POST",
-    body: JSON.stringify({ title, description, due_at: dueAt }),
+    body: JSON.stringify({
+      title,
+      description,
+      due_at: dueAt,
+      priority,
+    }),
   });
 }
 
@@ -120,6 +128,7 @@ export function updateTask(
   description: string,
   completed: boolean,
   dueAt: string,
+  priority: "high" | "medium" | "low",
 ) {
   return request<Task>(`/api/tasks/${id}`, {
     method: "PUT",
@@ -128,6 +137,7 @@ export function updateTask(
       description,
       completed,
       due_at: dueAt,
+      priority,
     }),
   });
 }

@@ -37,4 +37,28 @@ describe("schema de lembrete", () => {
       database.prepare("SELECT id FROM reminders WHERE id = ?").get("reminder-1"),
     ).toBeUndefined();
   });
+
+  it("migra tarefas antigas para prioridade média", () => {
+    const database = createDatabase(":memory:");
+    databases.push(database);
+    database.exec(`
+      CREATE TABLE tasks (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    database
+      .prepare("INSERT INTO tasks (id, user_id, title) VALUES (?, ?, ?)")
+      .run("task-old", "user-1", "Tarefa antiga");
+
+    createSchema(database);
+
+    expect(
+      database
+        .prepare("SELECT priority FROM tasks WHERE id = ?")
+        .get("task-old"),
+    ).toEqual({ priority: "medium" });
+  });
 });

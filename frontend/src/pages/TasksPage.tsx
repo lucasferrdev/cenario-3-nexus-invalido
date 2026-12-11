@@ -23,6 +23,12 @@ export function TasksPage({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [dueAt, setDueAt] = useState("");
+  const [priority, setPriority] = useState<
+    "high" | "medium" | "low"
+  >("medium");
+  const [priorityFilter, setPriorityFilter] = useState<
+    "all" | "high" | "medium" | "low"
+  >("all");
   const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -34,7 +40,9 @@ export function TasksPage({
     setIsLoading(true);
     setError("");
     try {
-      setTasks(await getTasks());
+      setTasks(
+        await getTasks(priorityFilter === "all" ? undefined : priorityFilter),
+      );
     } catch (caughtError) {
       setError(
         caughtError instanceof ApiError
@@ -44,7 +52,7 @@ export function TasksPage({
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [priorityFilter]);
 
   useEffect(() => {
     void loadTasks();
@@ -74,6 +82,7 @@ export function TasksPage({
           description.trim(),
           editingTask.completed,
           parsedDueAt.toISOString(),
+          priority,
         );
         setFeedback("Tarefa atualizada.");
       } else {
@@ -81,12 +90,14 @@ export function TasksPage({
           normalizedTitle,
           description.trim(),
           parsedDueAt.toISOString(),
+          priority,
         );
         setFeedback("Tarefa criada.");
       }
       setTitle("");
       setDescription("");
       setDueAt("");
+      setPriority("medium");
       setEditingTask(null);
       await loadTasks();
     } catch (caughtError) {
@@ -128,6 +139,7 @@ export function TasksPage({
     setTitle(task.title);
     setDescription(task.description);
     setDueAt(task.due_at ? task.due_at.slice(0, 16) : "");
+    setPriority(task.priority);
     setError("");
   }
 
@@ -179,6 +191,24 @@ export function TasksPage({
             />
           </div>
           <div className="field">
+            <label htmlFor="task-priority">Prioridade</label>
+            <select
+              id="task-priority"
+              name="priority"
+              value={priority}
+              disabled={isSubmitting}
+              onChange={(event) =>
+                setPriority(
+                  event.target.value as "high" | "medium" | "low",
+                )
+              }
+            >
+              <option value="high">Alta</option>
+              <option value="medium">Média</option>
+              <option value="low">Baixa</option>
+            </select>
+          </div>
+          <div className="field">
             <label htmlFor="task-due-at">Data e hora de conclusão</label>
             <input
               id="task-due-at"
@@ -212,6 +242,7 @@ export function TasksPage({
                   setTitle("");
                   setDescription("");
                   setDueAt("");
+                  setPriority("medium");
                   setError("");
                 }}
               >
@@ -251,6 +282,27 @@ export function TasksPage({
         </section>
       ) : (
         <section aria-label="Lista de tarefas">
+          <div className="task-filter">
+            <label htmlFor="task-priority-filter">Filtrar por prioridade</label>
+            <select
+              id="task-priority-filter"
+              value={priorityFilter}
+              onChange={(event) =>
+                setPriorityFilter(
+                  event.target.value as
+                    | "all"
+                    | "high"
+                    | "medium"
+                    | "low",
+                )
+              }
+            >
+              <option value="all">Todas</option>
+              <option value="high">Alta</option>
+              <option value="medium">Média</option>
+              <option value="low">Baixa</option>
+            </select>
+          </div>
           <div className="tasks-list">
             {tasks.map((task) => (
               <article className="card task-item" key={task.id}>
@@ -278,6 +330,7 @@ export function TasksPage({
                               task.description,
                               isCompleted,
                               task.due_at,
+                              task.priority,
                             );
                             setFeedback(
                               isCompleted
@@ -307,6 +360,15 @@ export function TasksPage({
                     </h3>
                   </div>
                   {task.description && <p>{task.description}</p>}
+                  <span
+                    className={`task-priority task-priority--${task.priority}`}
+                  >
+                    {task.priority === "high"
+                      ? "Alta"
+                      : task.priority === "medium"
+                        ? "Média"
+                        : "Baixa"}
+                  </span>
                   {task.due_at ? (
                     <time dateTime={task.due_at}>
                       Concluir até{" "}

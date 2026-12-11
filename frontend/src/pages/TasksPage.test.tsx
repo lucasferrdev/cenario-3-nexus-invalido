@@ -33,6 +33,7 @@ beforeEach(() => {
         description: "Ir ao mercado",
         completed: false,
         due_at: "2030-01-02T10:00:00.000Z",
+        priority: "medium",
         created_at: "2030-01-01T10:00:00.000Z",
       },
     ])
@@ -43,6 +44,7 @@ beforeEach(() => {
         description: "Ir ao mercado pela manhã",
         completed: true,
         due_at: "2030-01-03T10:00:00.000Z",
+        priority: "low",
         created_at: "2030-01-01T10:00:00.000Z",
       },
     ])
@@ -53,6 +55,7 @@ beforeEach(() => {
     description: "Ir ao mercado",
     completed: false,
     due_at: "2030-01-02T10:00:00.000Z",
+    priority: "medium",
     created_at: "2030-01-01T10:00:00.000Z",
   });
   apiMocks.updateTask.mockResolvedValue({
@@ -61,6 +64,7 @@ beforeEach(() => {
     description: "Ir ao mercado pela manhã",
     completed: true,
     due_at: "2030-01-03T10:00:00.000Z",
+    priority: "low",
     created_at: "2030-01-01T10:00:00.000Z",
   });
   apiMocks.deleteTask.mockResolvedValue(undefined);
@@ -82,6 +86,9 @@ describe("TasksPage", () => {
     fireEvent.change(screen.getByLabelText("Data e hora de conclusão"), {
       target: { value: "2030-01-02T10:00" },
     });
+    fireEvent.change(screen.getByLabelText("Prioridade"), {
+      target: { value: "high" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Criar tarefa" }));
 
     await screen.findByText("Tarefa criada.");
@@ -89,6 +96,7 @@ describe("TasksPage", () => {
       "Comprar pão",
       "Ir ao mercado",
       new Date("2030-01-02T10:00").toISOString(),
+      "high",
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Editar" }));
@@ -101,6 +109,9 @@ describe("TasksPage", () => {
     fireEvent.change(screen.getByLabelText("Data e hora de conclusão"), {
       target: { value: "2030-01-03T10:00" },
     });
+    fireEvent.change(screen.getByLabelText("Prioridade"), {
+      target: { value: "low" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Salvar tarefa" }));
 
     await screen.findByText("Tarefa atualizada.");
@@ -110,6 +121,7 @@ describe("TasksPage", () => {
       "Ir ao mercado pela manhã",
       false,
       new Date("2030-01-03T10:00").toISOString(),
+      "low",
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
@@ -132,6 +144,7 @@ describe("TasksPage", () => {
           description: "Ir ao mercado",
           completed: false,
           due_at: "2030-01-02T10:00:00.000Z",
+          priority: "medium",
           created_at: "2030-01-01T10:00:00.000Z",
         },
       ])
@@ -142,6 +155,7 @@ describe("TasksPage", () => {
           description: "Ir ao mercado",
           completed: true,
           due_at: "2030-01-02T10:00:00.000Z",
+          priority: "medium",
           created_at: "2030-01-01T10:00:00.000Z",
         },
       ]);
@@ -151,6 +165,7 @@ describe("TasksPage", () => {
       description: "Ir ao mercado",
       completed: true,
       due_at: "2030-01-02T10:00:00.000Z",
+      priority: "medium",
       created_at: "2030-01-01T10:00:00.000Z",
     });
 
@@ -171,11 +186,64 @@ describe("TasksPage", () => {
         "Ir ao mercado",
         true,
         "2030-01-02T10:00:00.000Z",
+        "medium",
       ),
     );
     expect(screen.getByText("Tarefa concluída.")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Comprar pão" }),
     ).toHaveClass("task-item--completed");
+  });
+
+  it("filtra tarefas por prioridade", async () => {
+    apiMocks.getTasks
+      .mockReset()
+      .mockResolvedValueOnce([
+        {
+          id: "task-1",
+          title: "Alta",
+          description: "",
+          completed: false,
+          due_at: "2030-01-02T10:00:00.000Z",
+          priority: "high",
+          created_at: "2030-01-01T10:00:00.000Z",
+        },
+        {
+          id: "task-2",
+          title: "Baixa",
+          description: "",
+          completed: false,
+          due_at: "2030-01-02T10:00:00.000Z",
+          priority: "low",
+          created_at: "2030-01-01T10:00:00.000Z",
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: "task-1",
+          title: "Alta",
+          description: "",
+          completed: false,
+          due_at: "2030-01-02T10:00:00.000Z",
+          priority: "high",
+          created_at: "2030-01-01T10:00:00.000Z",
+        },
+      ]);
+
+    render(
+      <TasksPage onOpenReminders={() => undefined} onLogout={() => undefined} />,
+    );
+
+    await screen.findByText("Alta");
+    fireEvent.change(screen.getByLabelText("Filtrar por prioridade"), {
+      target: { value: "high" },
+    });
+
+    await waitFor(() =>
+      expect(apiMocks.getTasks).toHaveBeenCalledWith("high"),
+    );
+    expect(
+      screen.getByRole("heading", { name: "Alta" }),
+    ).toBeInTheDocument();
   });
 });
